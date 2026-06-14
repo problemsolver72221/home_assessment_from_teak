@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+
 import client from "../api/client";
+import SkeletonList from "../components/SkeletonList";
 import type { Post } from "../types";
-import { displayName } from "../types";
 
 export default function PostDetail() {
   const { slug } = useParams<{ slug: string }>();
@@ -19,14 +20,16 @@ export default function PostDetail() {
       .finally(() => setLoading(false));
   }, [slug]);
 
-  if (loading) return <div className="animate-pulse h-96 bg-white rounded-lg border border-gray-200" />;
+  if (loading) return <SkeletonList rows={4} />;
 
-  if (error || !post) return (
-    <div className="text-center py-16">
-      <p className="text-gray-500 mb-4">{error}</p>
-      <Link to="/" className="text-blue-600 hover:underline">← Back</Link>
-    </div>
-  );
+  if (error || !post) {
+    return (
+      <div className="text-center py-16">
+        <p className="text-gray-500 mb-4">{error || "Post not found."}</p>
+        <Link to="/" className="text-blue-600 hover:underline">← Back</Link>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -35,7 +38,12 @@ export default function PostDetail() {
       </Link>
       <h1 className="text-3xl font-bold text-gray-900 mb-3">{post.title}</h1>
       <div className="flex items-center gap-2 text-sm text-gray-500 mb-6">
-        <span>{displayName(post.author)}</span>
+        <Link
+          to={`/authors/${post.author.username}`}
+          className="hover:underline hover:text-gray-900"
+        >
+          @{post.author.username}
+        </Link>
         {post.published_at && (
           <>
             <span>·</span>

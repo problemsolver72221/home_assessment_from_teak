@@ -34,6 +34,9 @@ export default function Register() {
 
   return (
     <div className="max-w-sm mx-auto mt-12">
+      <Link to="/login" className="text-sm text-gray-500 hover:text-gray-900 mb-4 inline-block">
+        ← Sign in
+      </Link>
       <h1 className="text-2xl font-bold text-gray-900 mb-6">Create account</h1>
       {error && (
         <p className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-md px-4 py-2 mb-4">

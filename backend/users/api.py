@@ -1,11 +1,13 @@
 import jwt
 from django.contrib.auth import authenticate, get_user_model
+from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 
+from blog.models import Post
 from config.auth import JWTAuth, create_access_token, create_refresh_token, decode_token
 from .models import AuthorProfile
-from .schemas import LoginIn, ProfileIn, RefreshIn, RegisterIn, TokenOut, UserOut
+from .schemas import LoginIn, ProfileIn, RefreshIn, RegisterIn, TokenOut, UserOut, UserPublicOut
 
 router = Router(tags=["Auth"])
 jwt_auth = JWTAuth()
@@ -59,6 +61,24 @@ def refresh_token(request, payload: RefreshIn):
         access_token=create_access_token(user.id),
         refresh_token=create_refresh_token(user.id),
     )
+
+
+@router.get("/users/{username}", response=UserPublicOut, auth=None)
+def get_user_public(request, username: str):
+    user = get_object_or_404(
+        User.objects.select_related("author_profile"),
+        username=username,
+    )
+    profile = getattr(user, "author_profile", None)
+    post_count = Post.objects.filter(author=user, status=Post.Status.PUBLISHED).count()
+    return {
+        "id": user.id,
+        "username": user.username,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "bio": profile.bio if profile else "",
+        "post_count": post_count,
+    }
 
 
 @router.get("/me", response=UserOut, auth=jwt_auth)

@@ -1,4 +1,3 @@
-from typing import Optional
 from ninja import Schema
 
 
@@ -37,12 +36,21 @@ class UserOut(Schema):
     email: str
     first_name: str
     last_name: str
-    author_profile: Optional[AuthorProfileOut] = None
+    author_profile: AuthorProfileOut | None = None
 
 
 class ProfileIn(Schema):
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
-    bio: Optional[str] = None
-    avatar_url: Optional[str] = None
-    website: Optional[str] = None
+    first_name: str | None = None
+    last_name: str | None = None
+    bio: str | None = None
+    avatar_url: str | None = None
+    website: str | None = None
+
+
+class UserPublicOut(Schema):
+    id: int
+    username: str
+    first_name: str
+    last_name: str
+    bio: str = ""
+    post_count: int = 0

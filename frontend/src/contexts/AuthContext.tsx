@@ -29,7 +29,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  // Start loading only when a token exists — avoids a synchronous setLoading(false) in the effect
+  // Start loading only when a token exists. Avoids a synchronous setLoading(false) in the effect.
   const [loading, setLoading] = useState(() =>
     Boolean(localStorage.getItem("access_token"))
   );

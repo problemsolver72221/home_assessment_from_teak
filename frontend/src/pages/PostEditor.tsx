@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import client from "../api/client";
+import { useToast } from "../contexts/ToastContext";
 
 interface FormState {
   title: string;
@@ -23,9 +24,9 @@ export default function PostEditor() {
   const navigate = useNavigate();
   const isEditing = Boolean(id);
 
+  const { toast } = useToast();
   const [form, setForm] = useState<FormState>(initialForm);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!id) return;
@@ -49,7 +50,6 @@ export default function PostEditor() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
     setSaving(true);
     const tags = form.tags
       .split(",")
@@ -65,12 +65,14 @@ export default function PostEditor() {
     try {
       if (isEditing && id) {
         await client.put(`/my/posts/${id}`, payload);
+        toast("Post updated successfully.");
       } else {
         await client.post("/posts", payload);
+        toast("Post created successfully.");
       }
       navigate("/dashboard");
     } catch {
-      setError("Failed to save post. Please try again.");
+      toast("Failed to save post. Please try again.", "error");
     } finally {
       setSaving(false);
     }
@@ -78,15 +80,12 @@ export default function PostEditor() {
 
   return (
     <div className="max-w-2xl mx-auto">
+      <Link to="/dashboard" className="text-sm text-gray-500 hover:text-gray-900 mb-3 inline-block">
+        ← Dashboard
+      </Link>
       <h1 className="text-2xl font-bold text-gray-900 mb-6">
         {isEditing ? "Edit post" : "New post"}
       </h1>
-
-      {error && (
-        <p className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-md px-4 py-2 mb-4">
-          {error}
-        </p>
-      )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>

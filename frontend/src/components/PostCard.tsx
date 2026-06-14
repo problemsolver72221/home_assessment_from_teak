@@ -1,14 +1,15 @@
+import { Link } from "react-router-dom";
 import type { PostSummary } from "../types";
-import { displayName } from "../types";
 
 interface Props {
   post: PostSummary;
   showStatus?: boolean;
+  isOwn?: boolean;
   onDelete?: (id: string) => void;
   onCardClick?: () => void;
 }
 
-export default function PostCard({ post, showStatus = false, onDelete, onCardClick }: Props) {
+export default function PostCard({ post, showStatus = false, isOwn = false, onDelete, onCardClick }: Props) {
   const date = new Date(post.published_at ?? post.created_at).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
@@ -19,10 +20,8 @@ export default function PostCard({ post, showStatus = false, onDelete, onCardCli
     <article
       onClick={onCardClick}
       className={`bg-white rounded-lg border p-5 transition-all ${
-        onCardClick
-          ? "cursor-pointer border-gray-200 hover:border-gray-300 hover:shadow-md"
-          : "border-gray-200"
-      }`}
+        isOwn ? "border-l-4 border-l-blue-400 border-gray-200" : "border-gray-200"
+      } ${onCardClick ? "cursor-pointer hover:border-gray-300 hover:shadow-md" : ""}`}
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
@@ -42,7 +41,21 @@ export default function PostCard({ post, showStatus = false, onDelete, onCardCli
           </h2>
           <p className="text-gray-500 text-sm line-clamp-2 mb-3">{post.excerpt}</p>
           <div className="flex items-center gap-3 text-xs text-gray-400">
-            <span>{displayName(post.author)} · {date}</span>
+            <span>
+              <Link
+                to={`/authors/${post.author.username}`}
+                onClick={(e) => e.stopPropagation()}
+                className="hover:underline hover:text-gray-600"
+              >
+                @{post.author.username}
+              </Link>
+              {" · "}{date}
+            </span>
+            {isOwn && (
+              <span className="bg-blue-50 text-blue-600 font-medium px-2 py-0.5 rounded-full">
+                Your post
+              </span>
+            )}
             {post.tags.length > 0 && (
               <span className="flex gap-1 flex-wrap">
                 {post.tags.map((t) => (

@@ -1,1 +1,26 @@
 @import "tailwindcss";
+
+@layer base {
+  body {
+    cursor: default;
+  }
+
+  a,
+  button,
+  [role="button"],
+  label[for],
+  select {
+    cursor: pointer;
+  }
+
+  input,
+  textarea {
+    cursor: text;
+  }
+
+  input[disabled],
+  button[disabled],
+  textarea[disabled] {
+    cursor: not-allowed;
+  }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import { displayName } from "../types";
 
 function avatarInitials(firstName: string, lastName: string, username: string): string {
   if (firstName || lastName) {
@@ -46,11 +47,6 @@ export default function Navbar() {
     ? avatarInitials(user.first_name, user.last_name, user.username)
     : "";
 
-  const displayName =
-    user
-      ? [user.first_name, user.last_name].filter(Boolean).join(" ") || user.username
-      : "";
-
   return (
     <nav className="bg-white border-b border-gray-200">
       <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between">
@@ -80,7 +76,9 @@ export default function Navbar() {
                 {open && (
                   <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-50">
                     <div className="px-3 py-2 border-b border-gray-100">
-                      <p className="text-xs font-medium text-gray-900 truncate">{displayName}</p>
+                      <p className="text-xs font-medium text-gray-900 truncate">
+                        {displayName(user)}
+                      </p>
                       <p className="text-xs text-gray-400 truncate">{user.username}</p>
                     </div>
                     <Link
@@ -88,7 +86,7 @@ export default function Navbar() {
                       onClick={() => setOpen(false)}
                       className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 transition"
                     >
-                      Edit profile
+                      View profile
                     </Link>
                     <button
                       onClick={handleLogout}

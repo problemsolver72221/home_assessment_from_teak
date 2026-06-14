@@ -1,12 +1,14 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "@/components/Layout";
 import { useAuth } from "@/contexts/AuthContext";
+import AuthorPage from "@/pages/AuthorPage";
 import Dashboard from "@/pages/Dashboard";
 import Home from "@/pages/Home";
 import Login from "@/pages/Login";
 import PostDetail from "@/pages/PostDetail";
 import PostEditor from "@/pages/PostEditor";
 import Profile from "@/pages/Profile";
+import ProfileEdit from "@/pages/ProfileEdit";
 import Register from "@/pages/Register";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -21,6 +23,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
+        <Route path="/authors/:username" element={<AuthorPage />} />
         <Route path="/posts/:slug" element={<PostDetail />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
@@ -53,6 +56,14 @@ export default function App() {
           element={
             <RequireAuth>
               <Profile />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/profile/edit"
+          element={
+            <RequireAuth>
+              <ProfileEdit />
             </RequireAuth>
           }
         />

@@ -1,8 +1,8 @@
 # Teak Blog
 
-A full-stack blog application built for the Teak Senior Software Engineer technical assessment.
+Blog platform built for the Teak Senior Software Engineer technical assessment.
 
-**Stack:** Django 5 + Django Ninja · React 19 + TypeScript + Vite · SQLite (dev)
+Stack: Django 5 + Django Ninja, React 19 + TypeScript + Vite, SQLite for local dev.
 
 ---
 
@@ -24,7 +24,7 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-API + interactive docs: **http://localhost:8000/api/docs**
+API + interactive docs: http://localhost:8000/api/docs
 
 ### Frontend
 
@@ -34,7 +34,7 @@ npm install
 npm run dev
 ```
 
-App: **http://localhost:5173**
+App: http://localhost:5173
 
 ### Tests
 
@@ -49,74 +49,93 @@ pytest
 
 ### Django Ninja over Django REST Framework
 
-Ninja's schema-first approach with Pydantic fits this domain well — the API contract is the primary interface and the Pydantic schemas serve as both validation and documentation. The automatic OpenAPI docs at `/api/docs` made manual testing faster during development. DRF would have been equally valid; the choice came down to preferring explicit type annotations over serializer classes for a project of this size.
+I picked Ninja because I wanted the API contract to be the first thing anyone reads. Writing a Pydantic schema gives us validation, serialization, and OpenAPI docs automatically. With DRF we end up reading serializer logic to understand what the API actually accepts. DRF would've worked fine, it just requires more boilerplate to get to the same place.
 
 ### Manual JWT over SimpleJWT
 
-I kept the auth implementation in one file (`config/auth.py`) so the token lifecycle is explicit — creation, expiry, and decoding are all visible without tracing through a third-party library. The tradeoff is that I own the security surface. For a production service I'd use a maintained library and add token revocation (a denylist or short-lived tokens with a fast refresh cycle).
+Everything is in `config/auth.py`: create a token, decode it, validate the type and user in the auth class. I can read the whole thing in one file without jumping into library internals. The downside is I'm responsible for the security surface. For a real production service I'd use a maintained library and add token revocation.
 
 ### UUID primary keys on Post
 
-Sequential integer IDs expose post volume and make enumeration trivial. UUIDs add a small write overhead but are a better default for content that's publicly addressable by ID.
+Integer IDs let anyone estimate how many posts exist and enumerate them sequentially. UUIDs are slower to index but a better default when IDs appear in public URLs.
 
 ### Slug generation in the model
 
-The `_generate_slug()` method lives on the model, not in the API layer. This means any code path that creates a post — the API, the admin, tests, management commands — always gets a valid unique slug. The counter suffix approach (`title`, `title-1`, `title-2`) is simple and consistent with how most blogging platforms handle collisions.
+Slug generation is in the model's `save()` method, not the API layer. That way it doesn't matter how a post gets created (API, admin, management command, test), we always get a valid unique slug. Collisions get a counter suffix: `my-post`, `my-post-1`, `my-post-2`.
 
 ### Caching
 
-`GET /posts/{slug}` is cached at a 5-minute TTL. This endpoint is the most read-heavy and the most predictable to invalidate — a slug maps to exactly one post, so the cache key is precise. List endpoints are intentionally not cached: the combination of search, tag filter, and page makes invalidation impractical without a more sophisticated cache strategy.
+`GET /posts/{slug}` is cached for 5 minutes. It's the most-read endpoint and easy to invalidate: one slug maps to one key, so when a post is updated or deleted that key gets cleared immediately.
 
-**Current backend:** Django's `LocMemCache` — works for a single dev process but resets on restart and doesn't share state across workers. Production would use Redis and a shorter TTL on high-traffic posts.
+List endpoints aren't cached. Search plus tag plus page creates too many possible keys to invalidate reliably without something like cache tags, which `LocMemCache` doesn't support.
+
+Current setup uses Django's `LocMemCache`. It works for a single dev process but resets on restart and doesn't share state across workers. Production would need Redis.
 
 ### Frontend structure
 
-React Context for auth state, a `usePosts` hook for paginated list fetching, and three shared UI components (`Pagination`, `SkeletonList`, `PostCard`). No external state library — the data model is simple enough that additional indirection would add more complexity than it removes.
+Auth state lives in a React Context. Paginated list fetching is in a `usePosts` hook shared between the home page and dashboard. Three reusable components handle the repeated UI: `PostCard`, `Pagination`, `SkeletonList`. No Redux or Zustand, the data model doesn't need it.
+
+---
+
+## Performance
+
+`GET /posts` is hit on every anonymous page load so it needs to stay fast.
+
+Every post query goes through `_post_qs()`, which does `select_related("author")` and `prefetch_related("tags")`. Without those, a 20-post page runs 41 queries (one per author, one per tag set). With them it's always 3.
+
+There's a composite index on `(status, published_at)` in migration `0002`. The list query filters by status and sorts by published_at, so the index covers both in one scan instead of two separate ones.
+
+The single-post detail endpoint is cached separately (see Caching above). The list isn't, for the same reasons.
+
+Before this hit real traffic I'd also run `EXPLAIN` on the list query once the dataset grows, and look at a full-text index if the `icontains` search starts showing up slow in query logs.
 
 ---
 
 ## Background tasks
 
-Publishing a post is a natural trigger for work that shouldn't block the HTTP response: notifying the author, triggering webhooks, queuing a search index update.
+When a post goes live there's work that shouldn't hold up the response: notifying the author, triggering webhooks, updating a search index.
 
-The current implementation (`blog/tasks.py`) fires a daemon thread so the response returns immediately. The thread logs the event; in production the same interface would call a Celery task.
+The current setup (`blog/tasks.py`) spins up a daemon thread and returns immediately. The thread just logs the event for now. In production it would call a Celery task instead, using the same function signature.
 
-**Why not Celery here:** Celery requires a running broker (Redis or RabbitMQ). For a self-contained local setup that works with `pip install` + `manage.py runserver`, threading is the zero-dependency path. The interface is isolated — `notify_post_published(post_id, title, author)` — so swapping the implementation to a Celery task is a one-file change.
+I didn't use Celery here because it needs a broker running (Redis or RabbitMQ), which complicates local setup. The function signature is `notify_post_published(post_id, title, author)` regardless, so switching the implementation is a one-file change.
 
-**Production approach:**
+In production I'd want:
 - Celery + Redis broker
 - `autoretry_for=(Exception,)` with exponential backoff and `max_retries=3`
-- Dead-letter queue for tasks that exhaust retries
-- Monitoring via Flower (dev) or Datadog task metrics (prod)
+- A dead-letter queue for tasks that exhaust retries
+- Monitoring via Flower locally, Datadog in prod
 
-**When it fires:** when a post is created with `status=published`, or when a draft is transitioned to published via an update.
+It fires when a post is created as published, or when a draft is updated to published.
 
 ---
 
 ## Assumptions
 
-- Every registered user is a potential author — there's no reader-only role
-- Tags are created implicitly when first used; there's no separate tag management UI
-- A post has a single author; co-authorship is out of scope
-- Slugs are generated and deduplicated automatically — authors don't set them directly
-- Excerpt auto-populates from the first 300 characters of content if left blank
+- Every registered user is a potential author. There's no reader-only role.
+- Tags are created on first use. There's no separate tag management UI.
+- Posts have a single author. Co-authorship is out of scope.
+- Slugs are auto-generated and deduplicated. Authors can't set them directly.
+- Excerpt auto-fills from the first 300 characters of content if left empty.
 
 ---
 
 ## How I used AI tools
 
-I used AI coding tools (Codex / Claude Code) throughout this exercise.
+I used Claude Code to help build this.
 
-**What AI generated:** The initial scaffolding — Django app structure, model definitions, API endpoints, React component shells, and the axios client interceptor. The overall architecture and tech stack choices were mine; AI handled the boilerplate of translating those decisions into code.
+The initial structure came from prompts: app layout, model definitions, API endpoints, React component shells, the axios client. I directed the architecture and let the tool handle the repetitive parts of translating that into code.
 
-**What I wrote or directed directly:** The caching strategy and where to apply it, the slug collision logic, the decision to use `_post_qs()` as a shared queryset rather than repeating `select_related`/`prefetch_related`, the background task pattern and where to trigger it, and the structure of this README.
+Things I wrote or corrected directly:
 
-**Where I overrode or corrected AI output:** The initial frontend used a `failedQueue` pattern for concurrent 401 token refresh — technically correct but unnecessarily complex for this scope; I replaced it with a simpler single-retry. AI also generated a `_now()` helper in `auth.py` that extracted a one-liner with no real benefit; removed in favour of a local `now` variable per function. Tests initially covered every model-level detail (including `published_at is None for draft`); I trimmed to the cases that actually guard against regression.
+- The caching decision and where to apply it. The first version cached too aggressively, including list endpoints where invalidation doesn't work cleanly.
+- Slug collision handling in the model layer.
+- `_post_qs()` as a shared queryset instead of repeating `select_related` calls in every endpoint.
+- The background task trigger point, what fires it, and when not to fire it (e.g. re-publishing an already-published post shouldn't re-trigger).
 
-**In summary:** AI accelerated the mechanical parts of the work. The design decisions, tradeoffs, and code review pass were mine.
+A couple of places where I changed the generated output: the frontend 401 retry logic originally used a `failedQueue` pattern to handle concurrent requests hitting the refresh endpoint at the same time. It's technically correct but unnecessary complexity for this scope, so I replaced it with a simple single-retry. The tests also started too broad, covering things like "draft post has no published_at" which doesn't guard against any real regression. I trimmed those and kept only the cases that would catch an actual bug.
 
 ---
 
 ## One thing I'd do differently
 
-Replace `LocMemCache` with Redis from the start. It unlocks proper cache sharing across workers, and since Celery also uses Redis as its broker, it collapses two infrastructure dependencies into one. Starting with it would have made the background task story cleaner rather than a documented "swap this out later."
+Start with Redis instead of `LocMemCache`. Celery uses Redis as its broker anyway, so setting it up from day one would've removed two separate "swap this out in production" caveats. The README wouldn't need to explain the limitation if it just wasn't there.

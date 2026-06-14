@@ -3,15 +3,17 @@ import { useNavigate } from "react-router-dom";
 import PostCard from "../components/PostCard";
 import Pagination from "../components/Pagination";
 import SkeletonList from "../components/SkeletonList";
+import { useAuth } from "../contexts/AuthContext";
 import { usePosts } from "../hooks/usePosts";
 
 export default function Home() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
 
-  const { posts, count, loading } = usePosts("/posts", page, { search: query });
+  const { posts, count, loading, error } = usePosts("/posts", page, { search: query });
   const totalPages = Math.ceil(count / 10);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -54,6 +56,8 @@ export default function Home() {
 
       {loading ? (
         <SkeletonList />
+      ) : error ? (
+        <p className="text-red-500 text-sm py-8 text-center">{error}</p>
       ) : posts.length === 0 ? (
         <p className="text-gray-500">No posts found.</p>
       ) : (
@@ -62,6 +66,7 @@ export default function Home() {
             <PostCard
               key={post.id}
               post={post}
+              isOwn={user?.id === post.author.id}
               onCardClick={() => navigate(`/posts/${post.slug}`)}
             />
           ))}

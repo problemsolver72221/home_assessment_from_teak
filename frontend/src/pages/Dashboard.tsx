@@ -5,26 +5,33 @@ import PostCard from "../components/PostCard";
 import Pagination from "../components/Pagination";
 import SkeletonList from "../components/SkeletonList";
 import { useAuth } from "../contexts/AuthContext";
+import { useToast } from "../contexts/ToastContext";
 import { usePosts } from "../hooks/usePosts";
 
 type Filter = "all" | "draft" | "published";
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>("all");
   const [page, setPage] = useState(1);
 
   const statusParam = filter !== "all" ? filter : undefined;
-  const { posts, count, loading, reload } = usePosts("/my/posts", page, {
+  const { posts, count, loading, error, reload } = usePosts("/my/posts", page, {
     status: statusParam,
   });
   const totalPages = Math.ceil(count / 20);
 
   const handleDelete = async (id: string) => {
     if (!confirm("Delete this post?")) return;
-    await client.delete(`/my/posts/${id}`);
-    reload();
+    try {
+      await client.delete(`/my/posts/${id}`);
+      toast("Post deleted.", "success");
+      reload();
+    } catch {
+      toast("Failed to delete post.", "error");
+    }
   };
 
   const handleFilterChange = (next: Filter) => {
@@ -68,6 +75,8 @@ export default function Dashboard() {
 
       {loading ? (
         <SkeletonList />
+      ) : error ? (
+        <p className="text-red-500 text-sm py-8 text-center">{error}</p>
       ) : posts.length === 0 ? (
         <div className="text-center py-16 bg-white rounded-lg border border-gray-200">
           <p className="text-gray-500 mb-3">No posts yet.</p>
