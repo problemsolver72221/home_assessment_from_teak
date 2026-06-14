@@ -54,6 +54,11 @@ export interface Tokens {
   token_type: string;
 }
 
+export function displayName(author: Pick<AuthorSummary, "username" | "first_name" | "last_name">): string {
+  const full = [author.first_name, author.last_name].filter(Boolean).join(" ");
+  return full || author.username;
+}
+
 export interface CreatePostPayload {
   title: string;
   content: string;

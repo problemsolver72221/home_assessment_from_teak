@@ -6,6 +6,7 @@ import Home from "@/pages/Home";
 import Login from "@/pages/Login";
 import PostDetail from "@/pages/PostDetail";
 import PostEditor from "@/pages/PostEditor";
+import Profile from "@/pages/Profile";
 import Register from "@/pages/Register";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -44,6 +45,14 @@ export default function App() {
           element={
             <RequireAuth>
               <PostEditor />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <RequireAuth>
+              <Profile />
             </RequireAuth>
           }
         />

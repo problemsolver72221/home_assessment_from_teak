@@ -1,14 +1,14 @@
-import { Link } from "react-router-dom";
 import type { PostSummary } from "../types";
+import { displayName } from "../types";
 
 interface Props {
   post: PostSummary;
   showStatus?: boolean;
-  onEdit?: (id: string) => void;
   onDelete?: (id: string) => void;
+  onCardClick?: () => void;
 }
 
-export default function PostCard({ post, showStatus = false, onEdit, onDelete }: Props) {
+export default function PostCard({ post, showStatus = false, onDelete, onCardClick }: Props) {
   const date = new Date(post.published_at ?? post.created_at).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
@@ -16,7 +16,14 @@ export default function PostCard({ post, showStatus = false, onEdit, onDelete }:
   });
 
   return (
-    <article className="bg-white rounded-lg border border-gray-200 p-5 hover:shadow-sm transition">
+    <article
+      onClick={onCardClick}
+      className={`bg-white rounded-lg border p-5 transition-all ${
+        onCardClick
+          ? "cursor-pointer border-gray-200 hover:border-gray-300 hover:shadow-md"
+          : "border-gray-200"
+      }`}
+    >
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
           {showStatus && (
@@ -30,16 +37,14 @@ export default function PostCard({ post, showStatus = false, onEdit, onDelete }:
               {post.status}
             </span>
           )}
-          <Link to={`/posts/${post.slug}`}>
-            <h2 className="text-lg font-semibold text-gray-900 hover:text-blue-600 leading-snug mb-1">
-              {post.title}
-            </h2>
-          </Link>
+          <h2 className="text-lg font-semibold text-gray-900 leading-snug mb-1">
+            {post.title}
+          </h2>
           <p className="text-gray-500 text-sm line-clamp-2 mb-3">{post.excerpt}</p>
           <div className="flex items-center gap-3 text-xs text-gray-400">
-            <span>{post.author.username} · {date}</span>
+            <span>{displayName(post.author)} · {date}</span>
             {post.tags.length > 0 && (
-              <span className="flex gap-1">
+              <span className="flex gap-1 flex-wrap">
                 {post.tags.map((t) => (
                   <span key={t.id} className="bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">
                     {t.name}
@@ -49,19 +54,16 @@ export default function PostCard({ post, showStatus = false, onEdit, onDelete }:
             )}
           </div>
         </div>
-        {(onEdit || onDelete) && (
-          <div className="flex gap-2 shrink-0">
-            {onEdit && (
-              <button onClick={() => onEdit(post.id)} className="text-xs text-blue-600 hover:underline">
-                Edit
-              </button>
-            )}
-            {onDelete && (
-              <button onClick={() => onDelete(post.id)} className="text-xs text-red-500 hover:underline">
-                Delete
-              </button>
-            )}
-          </div>
+        {onDelete && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(post.id);
+            }}
+            className="shrink-0 text-xs text-white bg-red-500 hover:bg-red-600 px-3 py-1.5 rounded-md transition"
+          >
+            Delete
+          </button>
         )}
       </div>
     </article>

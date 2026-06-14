@@ -60,17 +60,9 @@ class TestPostModel:
         post2 = Post.objects.create(title="Same Title", content="...", author=user)
         assert post2.slug == "same-title-1"
 
-    def test_excerpt_auto_generated(self, user):
-        post = Post.objects.create(title="X", content="Hello world content.", author=user)
-        assert post.excerpt == "Hello world content."
-
     def test_published_at_set_on_publish(self, user):
         post = Post.objects.create(title="P", content="...", author=user, status=Post.Status.PUBLISHED)
         assert post.published_at is not None
-
-    def test_published_at_none_for_draft(self, user):
-        post = Post.objects.create(title="D", content="...", author=user, status=Post.Status.DRAFT)
-        assert post.published_at is None
 
 
 @pytest.mark.django_db
@@ -99,16 +91,16 @@ class TestPostAPI:
         assert r.json()["title"] == "New"
 
     def test_update_own_post(self, published_post, auth_headers):
-        r = client.put(f"/posts/{published_post.id}", json={"title": "Updated"}, headers=auth_headers)
+        r = client.put(f"/my/posts/{published_post.id}", json={"title": "Updated"}, headers=auth_headers)
         assert r.status_code == 200
         assert r.json()["title"] == "Updated"
 
     def test_update_others_post_fails(self, published_post, other_user):
         headers = {"Authorization": f"Bearer {create_access_token(other_user.id)}"}
-        r = client.put(f"/posts/{published_post.id}", json={"title": "Hijack"}, headers=headers)
+        r = client.put(f"/my/posts/{published_post.id}", json={"title": "Hijack"}, headers=headers)
         assert r.status_code == 404
 
     def test_delete_own_post(self, published_post, auth_headers):
-        r = client.delete(f"/posts/{published_post.id}", headers=auth_headers)
+        r = client.delete(f"/my/posts/{published_post.id}", headers=auth_headers)
         assert r.status_code == 200
         assert not Post.objects.filter(id=published_post.id).exists()

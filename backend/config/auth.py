@@ -5,26 +5,24 @@ from django.contrib.auth import get_user_model
 from ninja.security import HttpBearer
 
 
-def _now():
-    return datetime.now(tz=timezone.utc)
-
-
 def create_access_token(user_id: int) -> str:
+    now = datetime.now(tz=timezone.utc)
     payload = {
         "sub": str(user_id),
         "type": "access",
-        "exp": _now() + timedelta(minutes=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES),
-        "iat": _now(),
+        "iat": now,
+        "exp": now + timedelta(minutes=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES),
     }
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm="HS256")
 
 
 def create_refresh_token(user_id: int) -> str:
+    now = datetime.now(tz=timezone.utc)
     payload = {
         "sub": str(user_id),
         "type": "refresh",
-        "exp": _now() + timedelta(days=settings.JWT_REFRESH_TOKEN_EXPIRE_DAYS),
-        "iat": _now(),
+        "iat": now,
+        "exp": now + timedelta(days=settings.JWT_REFRESH_TOKEN_EXPIRE_DAYS),
     }
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm="HS256")
 

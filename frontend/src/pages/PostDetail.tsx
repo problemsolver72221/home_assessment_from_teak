@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import client from "../api/client";
 import type { Post } from "../types";
+import { displayName } from "../types";
 
 export default function PostDetail() {
   const { slug } = useParams<{ slug: string }>();
@@ -34,7 +35,7 @@ export default function PostDetail() {
       </Link>
       <h1 className="text-3xl font-bold text-gray-900 mb-3">{post.title}</h1>
       <div className="flex items-center gap-2 text-sm text-gray-500 mb-6">
-        <span>{post.author.username}</span>
+        <span>{displayName(post.author)}</span>
         {post.published_at && (
           <>
             <span>·</span>

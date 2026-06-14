@@ -75,16 +75,11 @@ def update_profile(request, payload: ProfileIn):
         user.last_name = payload.last_name
     user.save(update_fields=["first_name", "last_name"])
     profile, _ = AuthorProfile.objects.get_or_create(user=user)
-    changed = []
     if payload.bio is not None:
         profile.bio = payload.bio
-        changed.append("bio")
     if payload.avatar_url is not None:
         profile.avatar_url = payload.avatar_url
-        changed.append("avatar_url")
     if payload.website is not None:
         profile.website = payload.website
-        changed.append("website")
-    if changed:
-        profile.save(update_fields=changed)
+    profile.save()
     return User.objects.select_related("author_profile").get(pk=user.pk)
